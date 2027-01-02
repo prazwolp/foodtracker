@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rebuild Food Tracker</title>
+<meta name="claude:search" content="A phone-friendly calorie and protein tracker with daily targets, one-tap foods, and a weigh-in chart against a goal weight. Also works as a simple food diary or weight-loss log.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f4f5f1;--card:#fff;--ink:#17211c;--mut:#5f6b64;--line:#dde1da;--acc:#1f7a55;--pro:#c2621a}
+@media(prefers-color-scheme:dark){:root{--bg:#101412;--card:#1a201d;--ink:#eef2ee;--mut:#9aa69f;--line:#2c3530;--acc:#4fc08d;--pro:#f29a52}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:15px;margin:0 0 8px}small,.mut{color:var(--mut);font-size:13px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px;min-width:0}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--acc)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chips button{text-align:left}
+li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}li span{flex:1}ul{list-style:none;margin:0;padding:0}
+label{display:block;font-size:13px;color:var(--mut)}label input,label select{width:100%;margin-bottom:8px;color:var(--ink)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:var(--bg);border-top:1px solid var(--line)}nav button{flex:1}nav .on{background:var(--ink);color:var(--bg)}
+[hidden]{display:none!important}
+summary{padding:10px 0;font-weight:600;cursor:pointer}details{border-top:1px solid var(--line)}
+.food{padding:8px 0;border-top:1px solid var(--line)}.food .row input{flex:0 0 108px}.food .row span{flex:1;font-size:13px;color:var(--mut)}.food button,.mix label{flex:0 0 auto}.mix label{flex:1}svg{width:100%;height:auto}
+</style></head><body><main>
+<h1>Rebuild <small id="status">Loading…</small></h1>
+
+<section id="today">
+ <div class="card row"><button id="prev" style="flex:0 0 48px" aria-label="Previous day">‹</button><b id="day" style="text-align:center"></b><button id="next" style="flex:0 0 48px" aria-label="Next day">›</button></div>
+ <div class="card"><div id="calTxt"></div><div class="bar"><i id="calBar"></i></div><div id="proTxt"></div><div class="bar"><i id="proBar" style="background:var(--pro)"></i></div><div id="cf" style="margin-bottom:6px"></div><div id="fk2" style="margin-bottom:6px"></div><small id="phase"></small></div>
+ <div class="card">
+  <details open><summary>Breakfast</summary><div id="g-b"></div>
+   <div class="row mix"><label>Mix: oats parts<input id="mo" type="number" min="0" step="any" inputmode="decimal"></label><label>chia parts<input id="mc" type="number" min="0" step="any" inputmode="decimal"></label></div></details>
+  <details><summary>Lunch &amp; dinner</summary><div id="g-l"></div></details>
+  <details><summary>Salad</summary><div id="g-s"></div></details>
+  <details><summary>Fruit</summary><div id="g-f"></div></details>
+  <details><summary>Protein shake</summary><div id="g-p"></div></details>
+  <details id="minebox" hidden><summary>My added foods</summary><div id="g-m"></div></details>
+ </div>
+ <div class="card"><h2>Add another food</h2>
+  <form id="find"><input id="q" list="names" placeholder="Food, e.g. sweet potato baked" required style="width:100%;margin-bottom:8px">
+   <div class="row"><input id="qg" type="number" inputmode="decimal" min="1" step="any" placeholder="grams" required><button class="go">Get macros</button></div></form>
+  <datalist id="names"></datalist><small id="fmsg"></small><ul id="hits"></ul>
+  <details><summary>Enter from a label instead</summary>
+   <form id="add"><input id="fn" placeholder="Food" required style="width:100%;margin:8px 0">
+    <small>Label values for one serving:</small>
+    <div class="row"><input id="fs" type="number" inputmode="decimal" min="1" step="any" placeholder="Serving g" required><input id="fc" type="number" inputmode="decimal" min="0" step="any" placeholder="Calories" required></div>
+    <div class="row" style="margin:8px 0"><input id="fp" type="number" inputmode="decimal" min="0" step="any" placeholder="Protein" required><input id="fcb" type="number" inputmode="decimal" min="0" step="any" placeholder="Carbs" required><input id="ff" type="number" inputmode="decimal" min="0" step="any" placeholder="Fat" required></div>
+    <div class="row" style="margin-bottom:8px"><input id="ffb" type="number" inputmode="decimal" min="0" step="any" placeholder="Fiber g"><input id="fk" type="number" inputmode="decimal" min="0" step="any" placeholder="Potassium mg"></div>
+    <button class="go" style="width:100%">Save to my foods</button></form></details>
+ </div>
+ <div class="card"><h2>Eaten</h2><ul id="log"></ul></div>
+</section>
+
+<section id="weight" hidden>
+ <form class="card row" id="wf"><input id="wv" type="number" step="0.1" min="80" max="400" inputmode="decimal" placeholder="Weight (lb)" required><button class="go">Log today</button></form>
+ <div class="card"><div id="wsum"></div><svg id="chart" viewBox="0 0 320 180"></svg><small>Dashed line: goal path. Swelling can move the scale after surgery, so watch the weekly trend.</small></div>
+ <div class="card"><ul id="wlog"></ul></div>
+</section>
+
+<section id="history" hidden>
+ <div class="card"><div class="row" id="ranges"><button data-d="7">7 days</button><button data-d="30">1 mo</button><button data-d="60">2 mo</button><button data-d="90">3 mo</button></div></div>
+ <div class="card"><h2>Summary</h2><ul id="sum"></ul><small>Averages count only days with food logged, so log full days.</small></div>
+ <div class="card"><button class="go" id="csv" style="width:100%">Download CSV</button><small id="csvmsg"></small><h2 style="margin-top:8px">Daily totals</h2><ul id="hlist"></ul></div>
+</section>
+
+<section id="plan" hidden>
+ <form class="card" id="sf">
+  <label>Age<input id="age" type="number" min="18" max="90"></label>
+  <label>Sex (for the calorie formula)<select id="sex"><option value="">Not set (average)</option><option value="m">Male</option><option value="f">Female</option></select></label>
+  <label>Height (inches)<input id="ht" type="number" required></label>
+  <label>Starting weight (lb)<input id="start" type="number" step="0.1" required></label>
+  <label>Goal weight (lb)<input id="goal" type="number" step="0.1" required></label>
+  <label>Goal date<input id="due" type="date" required></label>
+  <label>Surgery date<input id="surg" type="date" required></label>
+  <button class="go" style="width:100%">Save plan</button>
+ </form>
+ <div class="card"><h2>Backup</h2><p><small>Your data lives only in this browser. Save a backup weekly.</small></p>
+  <button class="go" id="bk" style="width:100%">Download backup</button><label style="margin-top:8px">Restore from a backup file<input type="file" id="rs" accept=".json,application/json"></label><small id="bkmsg"></small></div>
+ <div class="card"><h2>Food lookup key (optional)</h2><p><small>New foods are looked up in USDA FoodData Central. The shared demo key allows only about 30 searches an hour, 50 a day. A free key from fdc.nal.usda.gov/api-key-signup.html raises that. It stays in this browser.</small></p><input id="key" placeholder="Paste your key" autocomplete="off" style="width:100%"></div>
+ <div class="card mut">Targets are estimates, not medical advice. Check them with your surgeon or physical therapist. Don't cut harder to catch up: healing needs fuel.</div>
+</section>
+</main>
+<nav><button data-t="today" class="on">Food</button><button data-t="weight">Weight</button><button data-t="history">History</button><button data-t="plan">Plan</button></nav>
+
+<script>
+const $=i=>document.getElementById(i);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const date=s=>new Date(s+'T12:00'), gap=(a,b)=>Math.round((date(b)-date(a))/864e5);
+// n name, per = amount the values are for, c calories, p protein, cb carbs, f fat, d usual amount
+const MICRO={'Boiled eggs (large)':[0,63],'Banana (medium, 118 g)':[3.1,422],'Greek yogurt, nonfat':[0,141],'Chicken breast, air fried':[0,256],'Chicken thigh, boneless skinless, air fried':[0,269],'Chicken wings, meat + skin (no bone)':[0,184],'Salmon, farmed, air fried':[0,384],'Salmon, wild, air fried':[0,628],'White rice, cooked':[.4,35],'Brown rice, cooked':[1.6,86],'Olive or cooking oil':[0,1],'Salad: lettuce, onion, carrot, tomato, cucumber':[1.6,220],'Avocado':[6.7,485],'Strawberries':[2,153],'Blueberries':[2.4,77],'Raspberries':[6.5,151],'Blackberries':[5.3,162],'Orgain 21g vegan, Strawberries & Cream':[4,45],'Egg, whole, raw':[0,138],'Egg white':[0,163],'Oats, dry':[10.1,362],'Chia seeds':[34.4,407],'Black beans, cooked':[8.7,355],'Broccoli, cooked':[3.3,293],'Honey':[.2,52],'Sweet potato, baked':[3.3,475],'Potato, baked':[2.2,535],'Peanut butter':[5,558],'Almonds':[12.5,733],'Apple':[2.4,107]};
+const food=(n,c,p,cb,f,d,unit='g',per=100,fb=MICRO[n]?.[0]||0,k=MICRO[n]?.[1]||0)=>({n,c,p,cb,f,d,unit,per,fb,k});
+const mix=()=>{const o=Math.max(0,+S.mo||0),s=Math.max(0,+S.mc||0),t=o+s||1,m=(a,b)=>(a*o+b*s)/t;
+ return food('Oats + chia mix',m(379,486),m(13.2,16.5),m(67.7,42.1),m(6.5,30.7),52,'g',100,m(10.1,34.4),m(362,407))};
+const GROUPS={
+ b:[food('Boiled eggs (large)',78,6.3,.6,5.3,2,'egg',1),mix,food('Banana (medium, 118 g)',105,1.3,27,.4,1,'banana',1),food('Greek yogurt, nonfat',59,10.2,3.6,.4,170)],
+ l:[food('Chicken breast, air fried',165,31,0,3.6,140),food('Chicken thigh, boneless skinless, air fried',179,24.8,0,8.2,140),food('Chicken wings, meat + skin (no bone)',290,26.9,0,19.5,100),food('Salmon, farmed, air fried',206,22.1,0,12.4,150),food('Salmon, wild, air fried',182,25.4,0,8.1,150),food('White rice, cooked',130,2.7,28.2,.3,150),food('Brown rice, cooked',123,2.7,25.6,1,150),food('Olive or cooking oil',884,0,0,100,5)],
+ s:[food('Salad: lettuce, onion, carrot, tomato, cucumber',22,1,4.7,.2,200)],
+ f:[food('Avocado',160,2,8.5,14.7,70),food('Strawberries',32,.7,7.7,.3,100),food('Blueberries',57,.7,14.5,.3,75),food('Raspberries',52,1.2,11.9,.7,75),food('Blackberries',43,1.4,9.6,.5,75)],
+ p:[food('Orgain 21g vegan, Strawberries & Cream',75,10.5,7.5,2,2,'scoop',1)]};
+// extra foods the lookup knows without going online (per 100 g)
+const EXTRA=[food('Egg, whole, raw',143,12.6,.7,9.5,50),food('Egg white',52,10.9,.7,.2,100),food('Oats, dry',379,13.2,67.7,6.5,40),food('Chia seeds',486,16.5,42.1,30.7,12),food('Black beans, cooked',132,8.9,23.7,.5,90),food('Broccoli, cooked',35,2.4,7.2,.4,150),food('Honey',304,.3,82.4,0,7),food('Sweet potato, baked',90,2,20.7,.2,150),food('Potato, baked',93,2.5,21.2,.1,150),food('Peanut butter',598,22.2,22.3,51.4,16),food('Almonds',579,21.2,21.6,49.9,28),food('Apple',52,.3,13.8,.2,180)];
+const r1=v=>Math.round(v*10)/10;
+const portion=(x,q)=>{const k=q/x.per;return{n:`${x.n}, ${q} ${x.unit==='g'?'g':x.unit+(q===1?'':x.unit==='banana'?'s':'s')}`,c:Math.round(x.c*k),p:r1(x.p*k),cb:r1(x.cb*k),f:r1(x.f*k),fb:r1(x.fb*k),k:Math.round(x.k*k)}};
+const show1=v=>`${v.c} cal · ${v.p} g protein · ${v.cb} g carbs · ${v.f} g fat · ${v.fb} g fiber · ${v.k} mg potassium`;
+let mine=[];
+const known=()=>[...mine,...Object.values(GROUPS).flat().map(x=>typeof x==='function'?x():x),...EXTRA];
+function logItems(list){if(!ready)return;(days[cur]??=[]).push(...list);save('day-'+cur,{items:days[cur]});draw()}
+function foodRow(get){
+ const first=get(),box=el('div',''),row=el('div',''),q=el('input',''),out=el('span',''),b=el('button','Add');
+ box.className='food';row.className='row';b.type='button';b.className='go';
+ q.type='number';q.inputMode='decimal';q.min=0;q.step='any';q.placeholder=first.unit==='g'?'grams':first.unit+'s';q.setAttribute('aria-label',q.placeholder+' of '+first.n);
+ const upd=()=>{const v=+q.value;out.textContent=v>0?show1(portion(get(),v)):first.unit==='g'?'grams':'how many '+first.unit+'s'};
+ q.oninput=upd;q.refresh=upd;
+ b.onclick=()=>{const v=+q.value;if(!(v>0)){q.focus();return}logItems([portion(get(),v)]);q.value='';out.textContent='Added ✓'};
+ row.append(q,out,b);box.append(el('div',first.n),row);upd();return box;
+}
+function buildFoods(){
+ for(const[g,list]of Object.entries(GROUPS))$('g-'+g).replaceChildren(...list.map(x=>foodRow(typeof x==='function'?x:()=>x)));
+ buildMine();
+}
+function buildMine(){
+ $('minebox').hidden=!mine.length;$('g-m').replaceChildren(...mine.map(x=>foodRow(()=>x)));
+ $('names').replaceChildren(...known().map(x=>{const o=el('option','');o.value=x.n;return o}));
+}
+function keep(x){mine=[x,...mine.filter(m=>m.n!==x.n)].slice(0,60);save('myfoods',{list:mine.map(m=>({n:m.n,c:m.c,p:m.p,cb:m.cb,f:m.f,g:m.d,fb:m.fb,k:m.k}))});buildMine()}
+let S={age:'',sex:'',ht:65,start:175,goal:160,due:'2027-04-01',surg:iso(new Date()),mo:40,mc:12},W={},days={},cur=iso(new Date()),col=null,ready=false;
+let chain=Promise.resolve();
+function save(id,data){
+ if(!col){try{localStorage.setItem('rb-'+id,JSON.stringify(data))}catch(e){$('status').textContent='Not saving on this device'}return}
+ const copy=JSON.parse(JSON.stringify(data));
+ chain=chain.then(()=>col.doc(id).set(copy)).then(()=>$('status').textContent='Saved').catch(()=>$('status').textContent='Save failed, try again');
+}
+function take(id,d){if(id==='settings')S={...S,...d};else if(id==='weights')W={...d.list};else if(id==='myfoods')mine=d.list.map(x=>food(x.n,+x.c,+x.p,+x.cb||0,+x.f||0,+x.g||100,'g',100,+x.fb||0,+x.k||0));else if(id.startsWith('day-'))days[id.slice(4)]=[...d.items]}
+async function load(){
+ try{
+  const db=await window.claude?.use?.('db'), user=await window.claude?.use?.('user');
+  const uid=user&&await user.id();
+  if(db&&uid){col=db.collection('data/users/'+uid);(await col.get()).docs.forEach(s=>take(s.id,s.data()));$('status').textContent='Synced'}
+  else{try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('rb-'))take(k.slice(3),JSON.parse(localStorage.getItem(k)))}}catch(e){}$('status').textContent='Saved on this device'}
+  try{if(!col&&!localStorage.getItem('rb-settings'))save('settings',S)}catch(e){}
+  ready=true;fill();buildFoods();draw();
+ }catch(e){$('status').textContent="Couldn't load. Reopen to retry."}
+}
+function targets(w,day){
+ const age=+S.age||30, bmr=4.536*w+15.875*S.ht-5*age+(S.sex==='m'?5:S.sex==='f'?-161:-78);
+ const since=gap(S.surg,day), tdee=bmr*(since<42?1.25:1.35), left=Math.max(1,gap(day,S.due));
+ const need=Math.max(0,(w-S.goal)*3500/left), want=Math.min(need,since<14?200:500);
+ const cal=Math.round(Math.max(bmr,tdee-want)/10)*10;
+ return{cal,def:Math.max(0,tdee-cal),since,pro:Math.round(S.goal*.9/5)*5};
+}
+const latest=()=>{const k=Object.keys(W).sort().pop();return k?W[k]:+S.start};
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function row(text,onDel){const li=el('li',''),b=el('button','✕');b.setAttribute('aria-label','Delete');b.onclick=onDel;li.append(el('span',text),b);return li}
+function draw(){
+ const t=targets(latest(),cur),items=days[cur]||[],c=items.reduce((a,x)=>a+x.c,0),p=Math.round(items.reduce((a,x)=>a+x.p,0));
+ $('day').textContent=cur===iso(new Date())?'Today':date(cur).toDateString().slice(0,10);
+ $('calTxt').textContent=`Calories ${c} / ${t.cal} · ${c>t.cal?c-t.cal+' over':t.cal-c+' left'}`;
+ $('proTxt').textContent=`Protein ${p} / ${t.pro} g`;
+ $('calBar').style.width=Math.min(100,c/t.cal*100)+'%';$('proBar').style.width=Math.min(100,p/t.pro*100)+'%';
+ $('phase').textContent=t.since<14?'Healing weeks 1–2: only a very small deficit.':'Steady phase: moderate deficit, high protein.';
+ $('cf').textContent=`Carbs ${Math.round(items.reduce((a,x)=>a+(x.cb||0),0))} g · Fat ${Math.round(items.reduce((a,x)=>a+(x.f||0),0))} g`;
+ const sum=key=>Math.round(items.reduce((a,x)=>a+(x[key]||0),0));
+ $('fk2').textContent=`Fiber ${sum('fb')} / ${Math.round(t.cal*14/1000)} g · Potassium ${sum('k')} / ${S.sex==='m'?3400:S.sex==='f'?2600:3000} mg`;
+ $('log').replaceChildren(...(items.length?items.map((x,i)=>row(`${x.n} · ${x.c} cal · ${x.p} g`,()=>{items.splice(i,1);save('day-'+cur,{items});draw()})):[el('li','Nothing logged yet.')]));
+ drawWeight();drawHistory();
+}
+function drawWeight(){
+ const keys=Object.keys(W).sort(),now=latest();
+ let w=now,d=iso(new Date());for(let i=gap(d,S.due);i>0;i--){w-=targets(w,d).def/3500;const n=date(d);n.setDate(n.getDate()+1);d=iso(n)}
+ $('wsum').textContent=`Now ${now} lb · goal ${S.goal} by ${date(S.due).toLocaleDateString('en-US',{month:'short',day:'numeric'})} · estimate by then: about ${Math.round(w)} lb`;
+ const pts=keys.map(k=>[gap(S.surg,k),W[k]]),span=Math.max(1,gap(S.surg,S.due),...pts.map(a=>a[0]));
+ const ys=[+S.start,+S.goal,...pts.map(a=>a[1])],lo=Math.min(...ys)-2,hi=Math.max(...ys)+2;
+ const x=v=>30+Math.max(0,v)/span*280,y=v=>10+(hi-v)/(hi-lo)*150;
+ $('chart').innerHTML=`<g fill="var(--mut)" font-size="11"><text x="0" y="${y(+S.start)+4}">${+S.start}</text><text x="0" y="${y(+S.goal)+4}">${+S.goal}</text></g><path d="M${x(0)} ${y(+S.start)}L${x(gap(S.surg,S.due))} ${y(+S.goal)}" stroke="var(--mut)" stroke-dasharray="5 4" fill="none"/><polyline points="${pts.map(a=>x(a[0])+','+y(+a[1])).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="3"/>${pts.map(a=>`<circle cx="${x(a[0])}" cy="${y(+a[1])}" r="3.5" fill="var(--acc)"/>`).join('')}`;
+ $('wlog').replaceChildren(...keys.reverse().map(k=>row(`${k} · ${W[k]} lb`,()=>{delete W[k];save('weights',{list:W});draw()})));
+}
+function fill(){for(const k in S)$(k).value=S[k]}
+for(const k of ['mo','mc'])$(k).onchange=()=>{S[k]=$(k).value;save('settings',S);document.querySelectorAll('#g-b input').forEach(i=>i.refresh?.())};
+$('add').onsubmit=e=>{e.preventDefault();if(!ready)return;const s=+$('fs').value,to=id=>r1(+$(id).value*100/s);keep(food($('fn').value.trim(),to('fc'),to('fp'),to('fcb'),to('ff'),s,'g',100,to('ffb'),to('fk')));e.target.reset();$('fmsg').textContent='Saved under My added foods.'};
+try{$('key').value=localStorage.getItem('usda-key')||''}catch(e){}
+$('key').onchange=()=>{try{localStorage.setItem('usda-key',$('key').value.trim())}catch(e){}};
+const addFound=(x,g)=>{keep({...x,d:g});logItems([portion(x,g)]);$('hits').replaceChildren();$('fmsg').textContent=`Added: ${x.n}, ${g} g · ${show1(portion(x,g))}`;$('q').value=$('qg').value=''};
+let seq=0;
+$('find').onsubmit=async e=>{
+ e.preventDefault();if(!ready)return;
+ const q=$('q').value.trim(),g=+$('qg').value,n=++seq;$('hits').replaceChildren();
+ const exact=known().find(x=>x.unit==='g'&&x.n.toLowerCase()===q.toLowerCase());
+ if(exact){addFound(exact,g);return}
+ $('fmsg').textContent='Searching USDA…';
+ try{
+  const key=$('key').value.trim()||'DEMO_KEY';
+  const r=await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(q)}&pageSize=8&dataType=${encodeURIComponent('Foundation,SR Legacy,Survey (FNDDS)')}`);
+  if(!r.ok)throw r.status;
+  const j=await r.json();if(n!==seq)return;
+  const list=(j.foods||[]).map(d=>{
+   const v=(...ids)=>{for(const id of ids){const m=d.foodNutrients.find(a=>a.nutrientId===id);if(m)return +m.value}return null};
+   const c=v(1008,2048,2047),p=v(1003),cb=v(1005),f=v(1004),fb=v(1079),k=v(1092);
+   return c===null||p===null?null:food(d.description,c,p,cb||0,f||0,g,'g',100,fb||0,k||0);
+  }).filter(Boolean);
+  $('fmsg').textContent=list.length?'Tap the closest match (check raw vs cooked):':'No match. Try other words or use the label.';
+  $('hits').replaceChildren(...list.map(x=>{const li=el('li',''),b=el('button',`${x.n} · ${show1(portion(x,g))}`);b.type='button';b.style.cssText='width:100%;text-align:left';b.onclick=()=>addFound(x,g);li.append(b);return li}));
+ }catch(err){if(n===seq)$('fmsg').textContent=err===429?'Lookup limit reached. Add your free key under Plan, or use the label.':"Couldn't reach USDA. Check your connection or use the label."}
+};
+$('wf').onsubmit=e=>{e.preventDefault();if(!ready)return;W[iso(new Date())]=+$('wv').value;save('weights',{list:W});e.target.reset();draw()};
+$('sf').onsubmit=e=>{e.preventDefault();if(!ready)return;for(const k in S)S[k]=$(k).value;save('settings',S);draw();show('today')};
+const shift=n=>{const d=date(cur);d.setDate(d.getDate()+n);cur=iso(d);draw()};
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);
+function show(t){for(const s of ['today','weight','history','plan'])$(s).hidden=s!==t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
+document.querySelectorAll('nav button[data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
+let range=30,downloads=null;
+function rows(n){
+ const end=iso(new Date()),out=[];
+ for(const k of [...new Set([...Object.keys(days),...Object.keys(W)])].sort().reverse()){
+  const ago=gap(k,end);if(ago<0||ago>=n)continue;
+  const it=days[k]||[],s=f=>Math.round(it.reduce((a,x)=>a+(x[f]||0),0));
+  if(it.length||W[k])out.push({d:k,food:it.length>0,c:s('c'),p:s('p'),cb:s('cb'),f:s('f'),fb:s('fb'),k:s('k'),w:W[k]??''});
+ }
+ return out;
+}
+function drawHistory(){
+ const r=rows(range),fd=r.filter(x=>x.food),wt=r.filter(x=>x.w!=='').reverse();
+ const tot=f=>fd.reduce((a,x)=>a+x[f],0),avg=f=>fd.length?Math.round(tot(f)/fd.length):0,num=v=>v.toLocaleString('en-US');
+ const change=wt.length>1?Math.round((wt.at(-1).w-wt[0].w)*10)/10:null;
+ const lines=[`Days logged: ${fd.length} of ${range}`,
+  `Average per day: ${num(avg('c'))} cal · ${avg('p')} g protein`,
+  `Average carbs ${avg('cb')} g · fat ${avg('f')} g`,
+  `Average fiber ${avg('fb')} g · potassium ${num(avg('k'))} mg`,
+  `Total: ${num(tot('c'))} cal · ${num(tot('p'))} g protein`,
+  `Average weight: ${wt.length?(wt.reduce((a,x)=>a+x.w,0)/wt.length).toFixed(1)+' lb':'no weigh-ins'}`,
+  `Weight change: ${change===null?'needs 2 weigh-ins':(change>0?'+':'')+change+' lb'}`];
+ $('sum').replaceChildren(...lines.map(t=>el('li',t)));
+ $('hlist').replaceChildren(...(r.length?r.map(x=>el('li',`${x.d} · ${x.food?x.c+' cal · '+x.p+' g':'no food'}${x.w!==''?' · '+x.w+' lb':''}`)):[el('li','Nothing logged yet.')]));
+ document.querySelectorAll('#ranges button').forEach(b=>b.className=+b.dataset.d===range?'go':'');
+}
+document.querySelectorAll('#ranges button').forEach(b=>b.onclick=()=>{range=+b.dataset.d;drawHistory()});
+$('csv').onclick=async()=>{
+ const data='date,calories,protein_g,carbs_g,fat_g,fiber_g,potassium_mg,weight_lb\n'+rows(range).reverse().map(x=>[x.d,...(x.food?[x.c,x.p,x.cb,x.f,x.fb,x.k]:['','','','','','']),x.w].join(',')).join('\n');
+ try{await downloads.save({filename:`rebuild-${range}-days.csv`,data});$('csvmsg').textContent=''}catch(e){$('csvmsg').textContent='Not downloaded.'}
+};
+downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}};
+const mineKeys=()=>Object.keys(localStorage).filter(k=>k.startsWith('rb-'));
+$('bk').onclick=()=>downloads.save({filename:`rebuild-backup-${iso(new Date())}.json`,data:JSON.stringify(Object.fromEntries(mineKeys().map(k=>[k,localStorage.getItem(k)])))});
+$('rs').onchange=async()=>{
+ try{const d=Object.entries(JSON.parse(await $('rs').files[0].text())).filter(([k,v])=>k.startsWith('rb-')&&JSON.parse(v));
+  if(!d.length)throw 0;d.forEach(([k,v])=>localStorage.setItem(k,v));location.reload()}
+ catch(e){$('bkmsg').textContent="That file isn't a Rebuild backup."}
+};
+fill();draw();load();
+</script></body></html>
